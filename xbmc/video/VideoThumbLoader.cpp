@@ -227,6 +227,26 @@ bool CVideoThumbLoader::LoadItemCached(CFileItem* pItem)
     }
   }
 
+  // Tags are stored in a link table, so the library list queries don't load them. Load them here,
+  // on the loader thread and only for the items being shown, so ListItem.Tag works in library views.
+  if (pItem->HasVideoInfoTag())
+  {
+    CVideoInfoTag& tag = *pItem->GetVideoInfoTag();
+    const MEDIA::TYPE mediaType{tag.GetMediaType()};
+    if (tag.m_iDbId > 0 && tag.m_tags.empty() &&
+        (mediaType == MEDIA::TYPE::MOVIE || mediaType == MEDIA::TYPE::TV_SHOW ||
+         mediaType == MEDIA::TYPE::MUSIC_VIDEO))
+    {
+      std::vector<std::string> tags;
+      m_videoDatabase->GetTags(tag.m_iDbId, mediaType, tags);
+      if (!tags.empty())
+      {
+        tag.SetTags(std::move(tags));
+        pItem->SetInvalid();
+      }
+    }
+  }
+
   // video db items normally have info in the database
   if (pItem->HasVideoInfoTag() &&
       !pItem->GetProperty(ITEM::PROPERTY::LIBRARY_ART_FILLED).asBoolean())

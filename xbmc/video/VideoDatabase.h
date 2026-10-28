@@ -552,6 +552,15 @@ public:
   bool GetStreamDetails(CFileItem& item);
   bool GetStreamDetails(CVideoInfoTag& tag);
   bool GetStreamDetails(const std::string& filenameAndPath, CStreamDetails& details);
+
+  /*!
+   \brief Get the tags of a library item.
+   \param media_id The database id of the item.
+   \param media_type The type of the item (movie, TV show or music video).
+   \param tags The tags are appended to this vector.
+   */
+  void GetTags(int media_id, KODI::MEDIA::TYPE media_type, std::vector<std::string>& tags);
+
   /*! \brief Get play count, last played, resume point and stream details of all files of a path
    Obtaining the metadata of many files one by one is expensive if the database connection has
    high latency, as every single value requires its own round trip.
@@ -1239,7 +1248,6 @@ protected:
                     const Filter& filter = Filter(),
                     bool countOnly = false);
   void GetCast(int media_id, KODI::MEDIA::TYPE media_type, std::vector<SActorInfo> &cast);
-  void GetTags(int media_id, KODI::MEDIA::TYPE media_type, std::vector<std::string> &tags);
   void GetRatings(int media_id, KODI::MEDIA::TYPE media_type, RatingMap &ratings);
   void GetUniqueIDs(int media_id, KODI::MEDIA::TYPE media_type, CVideoInfoTag& details);
 
