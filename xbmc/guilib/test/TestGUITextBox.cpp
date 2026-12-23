@@ -6,9 +6,14 @@
  *  See LICENSES/README.md for more information.
  */
 
+#include "ServiceBroker.h"
 #include "guilib/GUIControlGroup.h"
+#include "guilib/GUIMessage.h"
+#include "guilib/GUIScrollBarControl.h"
 #include "guilib/GUITextBox.h"
+#include "guilib/GUIWindow.h"
 #include "guilib/guiinfo/GUIInfoLabels.h"
+#include "guilib/test/TestGUIStubs.h"
 
 #include <memory>
 #include <tuple>
@@ -20,7 +25,7 @@ namespace
 class TestTextBox : public CGUITextBox
 {
 public:
-  TestTextBox() : CGUITextBox(0, 1, 0, 0, 100, 100, CLabelInfo{}) {}
+  explicit TestTextBox(int parentID = 0) : CGUITextBox(parentID, 1, 0, 0, 100, 100, CLabelInfo{}) {}
 
   void SetLongText()
   {
@@ -63,6 +68,58 @@ public:
     if (m_autoScrollRepeatAnim)
       EXPECT_EQ(ANIM_PROCESS_NORMAL, m_autoScrollRepeatAnim->GetQueuedProcess());
   }
+};
+
+class TestTexture : public CGUITexture
+{
+public:
+  TestTexture(float x, float y, float width, float height, const CTextureInfo& texture)
+    : CGUITexture(x, y, width, height, texture)
+  {
+  }
+  CGUITexture* Clone() const override { return new TestTexture(*this); }
+
+protected:
+  void Begin(KODI::UTILS::COLOR::Color color) override {}
+  void Draw(float* x,
+            float* y,
+            float* z,
+            const CRect& texture,
+            const CRect& diffuse,
+            int orientation) override
+  {
+  }
+  void End() override {}
+};
+
+class TestGUITextBoxScrollbar : public testing::Test
+{
+protected:
+  void SetUp() override
+  {
+    m_previousWinSystem = CServiceBroker::GetWinSystem();
+    m_previousGUI = CServiceBroker::GetGUI();
+    CServiceBroker::RegisterWinSystem(&m_winSystem);
+    m_gui = std::make_unique<KODI::GUILIB::TEST::CTestGUIComponent>(
+        KODI::GUILIB::TEST::CTestGUIComponent::InfoManager::WITH);
+    CGUITexture::Register(
+        [](float x, float y, float width, float height, const CTextureInfo& texture) -> CGUITexture*
+        { return new TestTexture(x, y, width, height, texture); },
+        [](const CRect&, KODI::UTILS::COLOR::Color, CTexture*, const CRect*, float, bool) {});
+  }
+
+  void TearDown() override
+  {
+    m_gui.reset();
+    CServiceBroker::RegisterGUI(m_previousGUI);
+    CServiceBroker::RegisterWinSystem(m_previousWinSystem);
+  }
+
+private:
+  KODI::GUILIB::TEST::CTestWinSystem m_winSystem;
+  CWinSystemBase* m_previousWinSystem{nullptr};
+  CGUIComponent* m_previousGUI{nullptr};
+  std::unique_ptr<KODI::GUILIB::TEST::CTestGUIComponent> m_gui;
 };
 
 enum class ResetOnLoad
@@ -125,3 +182,36 @@ INSTANTIATE_TEST_SUITE_P(ManualAndAutoScroll,
                                                           ResetOnLoad::Disabled,
                                                           ResetOnLoad::Enabled),
                                           testing::Bool()));
+
+TEST_F(TestGUITextBoxScrollbar, PageDownBeforeFirstFrameUsesResetPosition)
+{
+  constexpr int windowID = 5000;
+  constexpr int scrollbarID = 2;
+  auto* window = new CGUIWindow(windowID, "");
+  ASSERT_TRUE(CServiceBroker::GetGUI()->GetWindowManager().Add(window));
+  auto* textbox = new TestTextBox(windowID);
+  textbox->SetLongText();
+  textbox->SetResetOnLoad(true);
+  textbox->SetPageControl(scrollbarID);
+  window->AddControl(textbox);
+  auto* scrollbar = new GUIScrollBarControl(windowID, scrollbarID, 100, 0, 10, 100, CTextureInfo{},
+                                            CTextureInfo{}, CTextureInfo{}, CTextureInfo{},
+                                            CTextureInfo{}, VERTICAL, true);
+  window->AddControl(scrollbar);
+  scrollbar->SetRange(10, 40);
+
+  for (int open = 0; open < 2; ++open)
+  {
+    textbox->Scroll(20);
+    scrollbar->SetValue(20);
+    window->SetInitialVisibility();
+    EXPECT_EQ("0/40", scrollbar->GetDescription());
+    textbox->ExpectReset();
+
+    // An onload page action can arrive before the first Process() call.
+    CGUIMessage pageDown(GUI_MSG_PAGE_DOWN, windowID, scrollbarID);
+    ASSERT_TRUE(window->OnMessage(pageDown));
+    EXPECT_EQ("10/40", scrollbar->GetDescription());
+    EXPECT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
+  }
+}

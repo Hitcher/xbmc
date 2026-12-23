@@ -465,6 +465,11 @@ void CGUITextBox::SetInitialVisibility()
     ResetAutoScrolling();
   }
   CGUIControl::SetInitialVisibility();
+  if (m_resetOnLoad && m_pageControl && IsVisible())
+  {
+    CGUIMessage message(GUI_MSG_ITEM_SELECT, GetID(), m_pageControl, 0);
+    SendWindowMessage(message);
+  }
 }
 
 void CGUITextBox::UpdateVisibility(const CGUIListItem *item)
