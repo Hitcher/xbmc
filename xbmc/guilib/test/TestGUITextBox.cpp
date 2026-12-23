@@ -309,3 +309,30 @@ TEST_F(TestGUITextBoxScrollbar, PluginRefreshPreservesScrollingButRetainedWindow
   textbox->ExpectReset();
   EXPECT_EQ("0/40", scrollbar->GetDescription());
 }
+
+TEST_F(TestGUITextBoxScrollbar, MessageDrivenShowAcceptsPagingBeforeFirstProcess)
+{
+  const auto [window, textbox, scrollbar] = CreateControls();
+  textbox->SetVisible(false);
+  textbox->Scroll(20);
+  scrollbar->SetValue(20);
+  CGUIMessage init(GUI_MSG_WINDOW_INIT, 0, 0);
+  ASSERT_TRUE(window->OnMessage(init));
+  EXPECT_EQ("20/40", scrollbar->GetDescription());
+  textbox->ExpectReset();
+
+  CGUIMessage show(GUI_MSG_VISIBLE, 5000, textbox->GetID());
+  ASSERT_TRUE(window->OnMessage(show));
+  EXPECT_EQ("0/40", scrollbar->GetDescription());
+  CGUIMessage pageDown(GUI_MSG_PAGE_DOWN, 5000, 2);
+  ASSERT_TRUE(window->OnMessage(pageDown));
+  EXPECT_EQ("10/40", scrollbar->GetDescription());
+  EXPECT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
+
+  CDirtyRegionList dirty;
+  textbox->Process(1000, dirty);
+  EXPECT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
+  textbox->Process(1201, dirty);
+  EXPECT_EQ("10/40", scrollbar->GetDescription());
+  EXPECT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
+}

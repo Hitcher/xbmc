@@ -470,16 +470,28 @@ void CGUITextBox::QueueAnimation(ANIMATION_TYPE animType)
   ResetAutoScrolling();
   m_pageControlStale = m_pageControl != 0;
 
-  bool shown = IsVisible();
-  for (const CGUIControl* parent = GetParentControl(); shown && parent;
-       parent = parent->GetParentControl())
-    shown = parent->IsVisible();
-  if (m_pageControl && shown)
+  SynchronizePageControl();
+}
+
+void CGUITextBox::SetVisible(bool bVisible, bool setVisState)
+{
+  CGUIControl::SetVisible(bVisible, setVisState);
+  SynchronizePageControl();
+}
+
+void CGUITextBox::SynchronizePageControl()
+{
+  if (!m_pageControlStale || !IsVisible())
+    return;
+  for (const CGUIControl* parent = GetParentControl(); parent; parent = parent->GetParentControl())
   {
-    CGUIMessage message(GUI_MSG_ITEM_SELECT, GetID(), m_pageControl, 0);
-    SendWindowMessage(message);
-    m_pageControlStale = false;
+    if (!parent->IsVisible())
+      return;
   }
+  CGUIMessage message(GUI_MSG_ITEM_SELECT, GetID(), m_pageControl,
+                      MathUtils::round_int(static_cast<double>(m_scrollOffset / m_itemHeight)));
+  SendWindowMessage(message);
+  m_pageControlStale = false;
 }
 
 void CGUITextBox::UpdateVisibility(const CGUIListItem *item)
