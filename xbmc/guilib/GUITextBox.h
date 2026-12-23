@@ -39,7 +39,7 @@ public:
   void Process(unsigned int currentTime, CDirtyRegionList &dirtyregions) override;
   void Render() override;
   bool OnMessage(CGUIMessage& message) override;
-  void SetInitialVisibility() override;
+  void QueueAnimation(ANIMATION_TYPE animType) override;
   float GetHeight() const override;
   void SetMinHeight(float minHeight);
 
@@ -95,6 +95,7 @@ protected:
 
   int m_pageControl;
   bool m_resetOnLoad{false};
+  bool m_pageControlStale{false};
 
   KODI::GUILIB::GUIINFO::CGUIInfoLabel m_info;
 };

@@ -190,6 +190,7 @@ void CGUITextBox::Process(unsigned int currentTime, CDirtyRegionList &dirtyregio
     CGUIMessage msg(GUI_MSG_ITEM_SELECT, GetID(), m_pageControl,
                     MathUtils::round_int(static_cast<double>(m_scrollOffset / m_itemHeight)));
     SendWindowMessage(msg);
+    m_pageControlStale = false;
   }
 
   CGUIControl::Process(currentTime, dirtyregions);
@@ -294,7 +295,8 @@ bool CGUITextBox::OnMessage(CGUIMessage& message)
     {
       if (message.GetSenderId() == m_pageControl)
       { // update our page
-        Scroll(message.GetParam1());
+        if (!m_pageControlStale)
+          Scroll(message.GetParam1());
         return true;
       }
     }
@@ -454,21 +456,29 @@ std::string CGUITextBox::GetDescription() const
   return GetText();
 }
 
-void CGUITextBox::SetInitialVisibility()
+void CGUITextBox::QueueAnimation(ANIMATION_TYPE animType)
 {
-  if (m_resetOnLoad)
-  {
-    m_offset = 0;
-    m_scrollOffset = 0;
-    m_scrollSpeed = 0;
-    m_lastRenderTime = 0;
-    ResetAutoScrolling();
-  }
-  CGUIControl::SetInitialVisibility();
-  if (m_resetOnLoad && m_pageControl && IsVisible())
+  CGUIControl::QueueAnimation(animType);
+  // Window-open is queued once per opening, after visibility and focus initialization.
+  if (animType != ANIM_TYPE_WINDOW_OPEN || !m_resetOnLoad)
+    return;
+
+  m_offset = 0;
+  m_scrollOffset = 0;
+  m_scrollSpeed = 0;
+  m_lastRenderTime = 0;
+  ResetAutoScrolling();
+  m_pageControlStale = m_pageControl != 0;
+
+  bool shown = IsVisible();
+  for (const CGUIControl* parent = GetParentControl(); shown && parent;
+       parent = parent->GetParentControl())
+    shown = parent->IsVisible();
+  if (m_pageControl && shown)
   {
     CGUIMessage message(GUI_MSG_ITEM_SELECT, GetID(), m_pageControl, 0);
     SendWindowMessage(message);
+    m_pageControlStale = false;
   }
 }
 

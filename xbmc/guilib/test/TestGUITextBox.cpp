@@ -11,6 +11,7 @@
 #include "guilib/GUIMessage.h"
 #include "guilib/GUIScrollBarControl.h"
 #include "guilib/GUITextBox.h"
+#include "guilib/GUITexture.h"
 #include "guilib/GUIWindow.h"
 #include "guilib/guiinfo/GUIInfoLabels.h"
 #include "guilib/test/TestGUIStubs.h"
@@ -70,6 +71,13 @@ public:
   }
 };
 
+class TestWindow : public CGUIWindow
+{
+public:
+  TestWindow() : CGUIWindow(5000, "") { DynamicResourceAlloc(false); }
+  bool IsSoundEnabled() const override { return false; }
+};
+
 class TestTexture : public CGUITexture
 {
 public:
@@ -115,11 +123,33 @@ protected:
     CServiceBroker::RegisterWinSystem(m_previousWinSystem);
   }
 
+  std::tuple<TestWindow*, TestTextBox*, GUIScrollBarControl*> CreateControls()
+  {
+    auto* window = new TestWindow;
+    CServiceBroker::GetGUI()->GetWindowManager().Add(window);
+    auto* textbox = new TestTextBox(5000);
+    textbox->SetLongText();
+    textbox->SetResetOnLoad(true);
+    textbox->SetPageControl(2);
+    window->AddControl(textbox);
+    auto* scrollbar =
+        new GUIScrollBarControl(5000, 2, 100, 0, 10, 100, CTextureInfo{}, CTextureInfo{},
+                                CTextureInfo{}, CTextureInfo{}, CTextureInfo{}, VERTICAL, true);
+    window->AddControl(scrollbar);
+    scrollbar->SetRange(10, 40);
+    return {window, textbox, scrollbar};
+  }
+
 private:
   KODI::GUILIB::TEST::CTestWinSystem m_winSystem;
   CWinSystemBase* m_previousWinSystem{nullptr};
   CGUIComponent* m_previousGUI{nullptr};
   std::unique_ptr<KODI::GUILIB::TEST::CTestGUIComponent> m_gui;
+};
+
+class TestGUITextBoxHidden : public TestGUITextBoxScrollbar,
+                             public testing::WithParamInterface<bool>
+{
 };
 
 enum class ResetOnLoad
@@ -155,6 +185,7 @@ TEST_P(TestGUITextBox, ReopeningCachedWindowResetsScrollingOnlyWhenEnabled)
   {
     textbox->SetScrolledState();
     group.SetInitialVisibility();
+    group.QueueAnimation(ANIM_TYPE_WINDOW_OPEN);
     if (std::get<0>(GetParam()) == ResetOnLoad::Enabled)
       textbox->ExpectReset();
     else
@@ -172,6 +203,7 @@ TEST_P(TestGUITextBox, ClonePreservesResetOnLoadSetting)
   clone->Scroll(20);
   ASSERT_TRUE(clone->GetCondition(CONTAINER_HAS_PREVIOUS, 0));
   clone->SetInitialVisibility();
+  clone->QueueAnimation(ANIM_TYPE_WINDOW_OPEN);
   EXPECT_EQ(std::get<0>(GetParam()) != ResetOnLoad::Enabled,
             clone->GetCondition(CONTAINER_HAS_PREVIOUS, 0));
 }
@@ -205,6 +237,7 @@ TEST_F(TestGUITextBoxScrollbar, PageDownBeforeFirstFrameUsesResetPosition)
     textbox->Scroll(20);
     scrollbar->SetValue(20);
     window->SetInitialVisibility();
+    window->QueueAnimation(ANIM_TYPE_WINDOW_OPEN);
     EXPECT_EQ("0/40", scrollbar->GetDescription());
     textbox->ExpectReset();
 
@@ -214,4 +247,65 @@ TEST_F(TestGUITextBoxScrollbar, PageDownBeforeFirstFrameUsesResetPosition)
     EXPECT_EQ("10/40", scrollbar->GetDescription());
     EXPECT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
   }
+}
+
+TEST_P(TestGUITextBoxHidden, HiddenTextboxPreservesSharedScrollbarAndIgnoresStalePages)
+{
+  const auto [window, textbox, scrollbar] = CreateControls();
+  CGUIControl* hidden = textbox;
+  if (GetParam())
+  {
+    ASSERT_TRUE(window->RemoveControl(textbox));
+    auto* group = new CGUIControlGroup(5000, 3, 0, 0, 100, 100);
+    group->AddControl(textbox);
+    window->AddControl(group);
+    hidden = group;
+  }
+  hidden->SetVisible(false);
+  textbox->Scroll(20);
+  scrollbar->SetValue(20);
+  CGUIMessage init(GUI_MSG_WINDOW_INIT, 0, 0);
+  ASSERT_TRUE(window->OnMessage(init));
+  EXPECT_EQ("20/40", scrollbar->GetDescription());
+  textbox->ExpectReset();
+
+  CGUIMessage pageDown(GUI_MSG_PAGE_DOWN, 5000, 2);
+  ASSERT_TRUE(window->OnMessage(pageDown));
+  EXPECT_EQ("30/40", scrollbar->GetDescription());
+  textbox->ExpectReset();
+
+  hidden->SetVisible(true);
+  CDirtyRegionList dirty;
+  textbox->Process(1000, dirty);
+  EXPECT_EQ("0/40", scrollbar->GetDescription());
+  ASSERT_TRUE(window->OnMessage(pageDown));
+  EXPECT_EQ("10/40", scrollbar->GetDescription());
+  EXPECT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
+}
+
+INSTANTIATE_TEST_SUITE_P(SelfOrParent, TestGUITextBoxHidden, testing::Bool());
+
+TEST_F(TestGUITextBoxScrollbar, PluginRefreshPreservesScrollingButRetainedWindowReopenResets)
+{
+  const auto [window, textbox, scrollbar] = CreateControls();
+  CGUIMessage init(GUI_MSG_WINDOW_INIT, 0, 0);
+  ASSERT_TRUE(window->OnMessage(init));
+  CGUIMessage pageDown(GUI_MSG_PAGE_DOWN, 5000, 2);
+  ASSERT_TRUE(window->OnMessage(pageDown));
+  ASSERT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
+
+  // Plugin refresh repeats visibility initialization without reopening the window.
+  window->SetInitialVisibility();
+  window->SetInitialVisibility();
+  EXPECT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
+  EXPECT_EQ("10/40", scrollbar->GetDescription());
+  textbox->SetScrolledState();
+  window->SetInitialVisibility();
+  textbox->ExpectScrolledState();
+
+  CGUIMessage deinit(GUI_MSG_WINDOW_DEINIT, 0, 0);
+  ASSERT_TRUE(window->OnMessage(deinit));
+  ASSERT_TRUE(window->OnMessage(init));
+  textbox->ExpectReset();
+  EXPECT_EQ("0/40", scrollbar->GetDescription());
 }
