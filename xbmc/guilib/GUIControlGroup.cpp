@@ -335,6 +335,20 @@ void CGUIControlGroup::AssignDepth()
     focusedControl->AssignDepth();
 }
 
+void CGUIControlGroup::SetVisible(bool bVisible, bool setVisState)
+{
+  const bool wasVisible = IsVisible();
+  CGUIControl::SetVisible(bVisible, setVisState);
+  if (!wasVisible && IsVisible())
+    OnParentShown();
+}
+
+void CGUIControlGroup::OnParentShown()
+{
+  for (auto* control : m_children)
+    control->OnParentShown();
+}
+
 void CGUIControlGroup::SetInitialVisibility()
 {
   CGUIControl::SetInitialVisibility();

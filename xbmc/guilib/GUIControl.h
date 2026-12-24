@@ -231,6 +231,8 @@ public:
   virtual void SetWidth(float width);
   virtual void SetHeight(float height);
   virtual void SetVisible(bool bVisible, bool setVisState = false);
+  //! Notify descendants when an ancestor is shown outside the processing pass.
+  virtual void OnParentShown() {}
   void SetVisibleCondition(const std::string &expression, const std::string &allowHiddenFocus = "");
   bool HasVisibleCondition() const { return m_visibleCondition != NULL; }
   void SetEnableCondition(const std::string &expression);

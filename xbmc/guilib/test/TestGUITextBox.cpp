@@ -152,6 +152,11 @@ class TestGUITextBoxHidden : public TestGUITextBoxScrollbar,
 {
 };
 
+class TestGUITextBoxSharedRange : public TestGUITextBoxScrollbar,
+                                  public testing::WithParamInterface<std::tuple<bool, int>>
+{
+};
+
 enum class ResetOnLoad
 {
   Default,
@@ -333,6 +338,79 @@ TEST_F(TestGUITextBoxScrollbar, MessageDrivenShowAcceptsPagingBeforeFirstProcess
   textbox->Process(1000, dirty);
   EXPECT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
   textbox->Process(1201, dirty);
+  EXPECT_EQ("10/40", scrollbar->GetDescription());
+  EXPECT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
+}
+
+TEST_F(TestGUITextBoxScrollbar, ShowingParentGroupAcceptsPagingBeforeFirstProcess)
+{
+  const auto [window, textbox, scrollbar] = CreateControls();
+  ASSERT_TRUE(window->RemoveControl(textbox));
+  auto* parent = new CGUIControlGroup(5000, 3, 0, 0, 100, 100);
+  auto* nested = new CGUIControlGroup(5000, 4, 0, 0, 100, 100);
+  nested->AddControl(textbox);
+  parent->AddControl(nested);
+  window->AddControl(parent);
+  parent->SetVisible(false);
+  textbox->Scroll(20);
+  scrollbar->SetValue(20);
+  CGUIMessage init(GUI_MSG_WINDOW_INIT, 0, 0);
+  ASSERT_TRUE(window->OnMessage(init));
+  EXPECT_EQ("20/40", scrollbar->GetDescription());
+
+  CGUIMessage show(GUI_MSG_VISIBLE, 5000, parent->GetID());
+  ASSERT_TRUE(window->OnMessage(show));
+  EXPECT_EQ("0/40", scrollbar->GetDescription());
+  CGUIMessage pageDown(GUI_MSG_PAGE_DOWN, 5000, 2);
+  ASSERT_TRUE(window->OnMessage(pageDown));
+  EXPECT_EQ("10/40", scrollbar->GetDescription());
+  EXPECT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
+  CDirtyRegionList dirty;
+  textbox->Process(1000, dirty);
+  textbox->Process(1201, dirty);
+  EXPECT_EQ("10/40", scrollbar->GetDescription());
+  EXPECT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
+}
+
+TEST_P(TestGUITextBoxSharedRange, ShowingTextboxRestoresSharedRangeOnEveryShow)
+{
+  const auto [resetOnLoad, otherItemCount] = GetParam();
+  const auto [window, textbox, scrollbar] = CreateControls();
+  textbox->SetResetOnLoad(resetOnLoad);
+  textbox->SetVisible(false);
+  CGUIMessage init(GUI_MSG_WINDOW_INIT, 0, 0);
+  ASSERT_TRUE(window->OnMessage(init));
+  for (int showCount = 0; showCount < 2; ++showCount)
+  {
+    CGUIMessage hide(GUI_MSG_HIDDEN, 5000, textbox->GetID());
+    ASSERT_TRUE(window->OnMessage(hide));
+    scrollbar->SetRange(25, otherItemCount);
+    CGUIMessage show(GUI_MSG_VISIBLE, 5000, textbox->GetID());
+    ASSERT_TRUE(window->OnMessage(show));
+    EXPECT_EQ(showCount == 0 ? "0/40" : "10/40", scrollbar->GetDescription());
+    CGUIMessage pageDown(GUI_MSG_PAGE_DOWN, 5000, 2);
+    ASSERT_TRUE(window->OnMessage(pageDown));
+    EXPECT_EQ(showCount == 0 ? "10/40" : "20/40", scrollbar->GetDescription());
+    EXPECT_EQ(showCount == 0 ? "2" : "3", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(ResetEnabledOrDisabled,
+                         TestGUITextBoxSharedRange,
+                         testing::Combine(testing::Bool(), testing::Values(5, 100)));
+
+TEST_F(TestGUITextBoxScrollbar, CachedWindowOpenRestoresRangeBeforeOnloadPaging)
+{
+  const auto [window, textbox, scrollbar] = CreateControls();
+  CGUIMessage init(GUI_MSG_WINDOW_INIT, 0, 0);
+  ASSERT_TRUE(window->OnMessage(init));
+  CGUIMessage deinit(GUI_MSG_WINDOW_DEINIT, 0, 0);
+  ASSERT_TRUE(window->OnMessage(deinit));
+  scrollbar->SetRange(10, 5);
+  ASSERT_TRUE(window->OnMessage(init));
+  EXPECT_EQ("0/40", scrollbar->GetDescription());
+  CGUIMessage pageDown(GUI_MSG_PAGE_DOWN, 5000, 2);
+  ASSERT_TRUE(window->OnMessage(pageDown));
   EXPECT_EQ("10/40", scrollbar->GetDescription());
   EXPECT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
 }

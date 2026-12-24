@@ -475,21 +475,24 @@ void CGUITextBox::QueueAnimation(ANIMATION_TYPE animType)
 
 void CGUITextBox::SetVisible(bool bVisible, bool setVisState)
 {
+  const bool wasVisible = IsVisible();
   CGUIControl::SetVisible(bVisible, setVisState);
-  SynchronizePageControl();
+  if (!wasVisible && IsVisible())
+    SynchronizePageControl();
 }
 
 void CGUITextBox::SynchronizePageControl()
 {
-  if (!m_pageControlStale || !IsVisible())
+  if (!m_pageControl || !IsVisible())
     return;
   for (const CGUIControl* parent = GetParentControl(); parent; parent = parent->GetParentControl())
   {
     if (!parent->IsVisible())
       return;
   }
-  CGUIMessage message(GUI_MSG_ITEM_SELECT, GetID(), m_pageControl,
-                      MathUtils::round_int(static_cast<double>(m_scrollOffset / m_itemHeight)));
+  if (!m_lines.empty())
+    UpdatePageControl();
+  CGUIMessage message(GUI_MSG_ITEM_SELECT, GetID(), m_pageControl, static_cast<int>(m_offset));
   SendWindowMessage(message);
   m_pageControlStale = false;
 }

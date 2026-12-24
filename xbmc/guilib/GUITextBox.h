@@ -41,6 +41,7 @@ public:
   bool OnMessage(CGUIMessage& message) override;
   void QueueAnimation(ANIMATION_TYPE animType) override;
   void SetVisible(bool bVisible, bool setVisState = false) override;
+  void OnParentShown() override { SynchronizePageControl(); }
   float GetHeight() const override;
   void SetMinHeight(float minHeight);
 
