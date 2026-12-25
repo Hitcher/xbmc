@@ -172,6 +172,8 @@ public:
   virtual bool IsDynamicallyAllocated() { return false; }
   virtual bool CanFocus() const;
   virtual bool IsVisible() const;
+  //! Evaluate the current skin condition without changing the animation state.
+  bool IsVisibleNow() const;
   bool IsVisibleFromSkin() const { return m_visibleFromSkinCondition; }
   virtual bool IsDisabled() const;
   virtual void SetPosition(float posX, float posY);

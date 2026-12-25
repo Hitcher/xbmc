@@ -6,6 +6,7 @@
  *  See LICENSES/README.md for more information.
  */
 
+#include "GUIInfoManager.h"
 #include "ServiceBroker.h"
 #include "guilib/GUIControlGroup.h"
 #include "guilib/GUIMessage.h"
@@ -15,6 +16,7 @@
 #include "guilib/GUIWindow.h"
 #include "guilib/guiinfo/GUIInfoLabels.h"
 #include "guilib/test/TestGUIStubs.h"
+#include "utils/Variant.h"
 
 #include <memory>
 #include <tuple>
@@ -154,6 +156,11 @@ class TestGUITextBoxHidden : public TestGUITextBoxScrollbar,
 
 class TestGUITextBoxSharedRange : public TestGUITextBoxScrollbar,
                                   public testing::WithParamInterface<std::tuple<bool, int>>
+{
+};
+
+class TestGUITextBoxConditions : public TestGUITextBoxScrollbar,
+                                 public testing::WithParamInterface<std::tuple<bool, bool>>
 {
 };
 
@@ -414,3 +421,43 @@ TEST_F(TestGUITextBoxScrollbar, CachedWindowOpenRestoresRangeBeforeOnloadPaging)
   EXPECT_EQ("10/40", scrollbar->GetDescription());
   EXPECT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
 }
+
+TEST_P(TestGUITextBoxConditions, ParentShowUsesCurrentVisibilityConditions)
+{
+  const auto [conditionOnParent, initiallyVisible] = GetParam();
+  const auto [window, textbox, scrollbar] = CreateControls();
+  ASSERT_TRUE(window->RemoveControl(textbox));
+  auto* group = new CGUIControlGroup(5000, 3, 0, 0, 100, 100);
+  auto* nested = new CGUIControlGroup(5000, 4, 0, 0, 100, 100);
+  nested->AddControl(textbox);
+  group->AddControl(nested);
+  window->AddControl(group);
+  group->SetVisible(false);
+  CGUIControl* conditional = conditionOnParent ? static_cast<CGUIControl*>(nested) : textbox;
+  window->SetProperty("showtextbox", initiallyVisible ? "true" : "false");
+  conditional->SetVisibleCondition("String.IsEqual(Window.Property(showtextbox),true)");
+  CGUIMessage init(GUI_MSG_WINDOW_INIT, 0, 0);
+  ASSERT_TRUE(window->OnMessage(init));
+  ASSERT_EQ(initiallyVisible, conditional->IsVisible());
+
+  // A later frame changes the condition while the group is still hidden.
+  window->SetProperty("showtextbox", initiallyVisible ? "false" : "true");
+  CServiceBroker::GetGUI()->GetInfoManager().ResetCache();
+  ASSERT_EQ(initiallyVisible, conditional->IsVisible());
+  scrollbar->SetRange(25, 100);
+  scrollbar->SetValue(20);
+  CGUIMessage show(GUI_MSG_VISIBLE, 5000, group->GetID());
+  ASSERT_TRUE(window->OnMessage(show));
+  EXPECT_EQ(initiallyVisible ? "20/100" : "0/40", scrollbar->GetDescription());
+  CGUIMessage pageDown(GUI_MSG_PAGE_DOWN, 5000, 2);
+  ASSERT_TRUE(window->OnMessage(pageDown));
+  EXPECT_EQ(initiallyVisible ? "45/100" : "10/40", scrollbar->GetDescription());
+  if (initiallyVisible)
+    textbox->ExpectReset();
+  else
+    EXPECT_EQ("2", textbox->GetLabel(CONTAINER_CURRENT_PAGE));
+}
+
+INSTANTIATE_TEST_SUITE_P(TextboxOrAncestor,
+                         TestGUITextBoxConditions,
+                         testing::Combine(testing::Bool(), testing::Bool()));

@@ -483,11 +483,11 @@ void CGUITextBox::SetVisible(bool bVisible, bool setVisState)
 
 void CGUITextBox::SynchronizePageControl()
 {
-  if (!m_pageControl || !IsVisible())
+  if (!m_pageControl)
     return;
-  for (const CGUIControl* parent = GetParentControl(); parent; parent = parent->GetParentControl())
+  for (const CGUIControl* control = this; control; control = control->GetParentControl())
   {
-    if (!parent->IsVisible())
+    if (!control->IsVisibleNow())
       return;
   }
   if (!m_lines.empty())
