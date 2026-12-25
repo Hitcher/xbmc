@@ -476,6 +476,8 @@ void CGUITextBox::QueueAnimation(ANIMATION_TYPE animType)
 void CGUITextBox::SetVisible(bool bVisible, bool setVisState)
 {
   const bool wasVisible = IsVisible();
+  if (bVisible && !wasVisible)
+    CServiceBroker::GetGUI()->GetInfoManager().ResetCache();
   CGUIControl::SetVisible(bVisible, setVisState);
   if (!wasVisible && IsVisible())
     SynchronizePageControl();

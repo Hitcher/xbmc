@@ -8,6 +8,8 @@
 
 #include "GUIControlGroup.h"
 
+#include "GUIComponent.h"
+#include "GUIInfoManager.h"
 #include "GUIMessage.h"
 #include "ServiceBroker.h"
 #include "input/mouse/MouseEvent.h"
@@ -338,6 +340,8 @@ void CGUIControlGroup::AssignDepth()
 void CGUIControlGroup::SetVisible(bool bVisible, bool setVisState)
 {
   const bool wasVisible = IsVisible();
+  if (bVisible && !wasVisible)
+    CServiceBroker::GetGUI()->GetInfoManager().ResetCache();
   CGUIControl::SetVisible(bVisible, setVisState);
   if (!wasVisible && IsVisible())
     OnParentShown();
