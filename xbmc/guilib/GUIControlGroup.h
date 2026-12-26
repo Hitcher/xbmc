@@ -48,8 +48,6 @@ public:
   void UnfocusFromPoint(const CPoint &point) override;
 
   void SetInitialVisibility() override;
-  void SetVisible(bool bVisible, bool setVisState = false) override;
-  void OnParentShown() override;
 
   bool IsAnimating(ANIMATION_TYPE anim) override;
   bool HasAnimation(ANIMATION_TYPE anim) override;

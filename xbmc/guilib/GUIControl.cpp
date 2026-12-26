@@ -437,13 +437,6 @@ bool CGUIControl::IsVisible() const
   return m_visible == VISIBLE;
 }
 
-bool CGUIControl::IsVisibleNow() const
-{
-  if (m_forceHidden)
-    return false;
-  return m_visibleCondition ? m_visibleCondition->Get(INFO::DEFAULT_CONTEXT) : m_visible == VISIBLE;
-}
-
 bool CGUIControl::IsDisabled() const
 {
   return !m_enabled || !m_enabledFromSkinCondition;

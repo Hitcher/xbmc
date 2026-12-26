@@ -40,8 +40,6 @@ public:
   void Render() override;
   bool OnMessage(CGUIMessage& message) override;
   void QueueAnimation(ANIMATION_TYPE animType) override;
-  void SetVisible(bool bVisible, bool setVisState = false) override;
-  void OnParentShown() override { SynchronizePageControl(); }
   float GetHeight() const override;
   void SetMinHeight(float minHeight);
 
@@ -66,7 +64,6 @@ protected:
   bool UpdateColors(const CGUIListItem* item) override;
   void UpdateInfo(const CGUIListItem *item = NULL) override;
   void UpdatePageControl();
-  void SynchronizePageControl();
   void ScrollToOffset(int offset, bool autoScroll = false);
   unsigned int GetRows() const;
   int GetCurrentPage() const;
@@ -98,7 +95,6 @@ protected:
 
   int m_pageControl;
   bool m_resetOnLoad{false};
-  bool m_pageControlStale{false};
 
   KODI::GUILIB::GUIINFO::CGUIInfoLabel m_info;
 };

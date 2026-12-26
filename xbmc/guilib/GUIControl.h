@@ -172,8 +172,6 @@ public:
   virtual bool IsDynamicallyAllocated() { return false; }
   virtual bool CanFocus() const;
   virtual bool IsVisible() const;
-  //! Evaluate the current skin condition without changing the animation state.
-  bool IsVisibleNow() const;
   bool IsVisibleFromSkin() const { return m_visibleFromSkinCondition; }
   virtual bool IsDisabled() const;
   virtual void SetPosition(float posX, float posY);
@@ -233,8 +231,6 @@ public:
   virtual void SetWidth(float width);
   virtual void SetHeight(float height);
   virtual void SetVisible(bool bVisible, bool setVisState = false);
-  //! Notify descendants when an ancestor is shown outside the processing pass.
-  virtual void OnParentShown() {}
   void SetVisibleCondition(const std::string &expression, const std::string &allowHiddenFocus = "");
   bool HasVisibleCondition() const { return m_visibleCondition != NULL; }
   void SetEnableCondition(const std::string &expression);

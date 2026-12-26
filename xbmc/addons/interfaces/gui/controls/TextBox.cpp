@@ -15,10 +15,6 @@
 #include "guilib/GUITextBox.h"
 #include "guilib/GUIWindowManager.h"
 #include "utils/log.h"
-#include "windowing/GraphicContext.h"
-#include "windowing/WinSystem.h"
-
-#include <mutex>
 
 namespace ADDON
 {
@@ -56,7 +52,6 @@ void Interface_GUIControlTextBox::set_visible(KODI_HANDLE kodiBase,
     return;
   }
 
-  std::unique_lock lock(CServiceBroker::GetWinSystem()->GetGfxContext());
   control->SetVisible(visible);
 }
 

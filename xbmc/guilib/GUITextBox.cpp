@@ -190,7 +190,6 @@ void CGUITextBox::Process(unsigned int currentTime, CDirtyRegionList &dirtyregio
     CGUIMessage msg(GUI_MSG_ITEM_SELECT, GetID(), m_pageControl,
                     MathUtils::round_int(static_cast<double>(m_scrollOffset / m_itemHeight)));
     SendWindowMessage(msg);
-    m_pageControlStale = false;
   }
 
   CGUIControl::Process(currentTime, dirtyregions);
@@ -295,8 +294,7 @@ bool CGUITextBox::OnMessage(CGUIMessage& message)
     {
       if (message.GetSenderId() == m_pageControl)
       { // update our page
-        if (!m_pageControlStale)
-          Scroll(message.GetParam1());
+        Scroll(message.GetParam1());
         return true;
       }
     }
@@ -468,35 +466,6 @@ void CGUITextBox::QueueAnimation(ANIMATION_TYPE animType)
   m_scrollSpeed = 0;
   m_lastRenderTime = 0;
   ResetAutoScrolling();
-  m_pageControlStale = m_pageControl != 0;
-
-  SynchronizePageControl();
-}
-
-void CGUITextBox::SetVisible(bool bVisible, bool setVisState)
-{
-  const bool wasVisible = IsVisible();
-  if (bVisible && !wasVisible)
-    CServiceBroker::GetGUI()->GetInfoManager().ResetCache();
-  CGUIControl::SetVisible(bVisible, setVisState);
-  if (!wasVisible && IsVisible())
-    SynchronizePageControl();
-}
-
-void CGUITextBox::SynchronizePageControl()
-{
-  if (!m_pageControl)
-    return;
-  for (const CGUIControl* control = this; control; control = control->GetParentControl())
-  {
-    if (!control->IsVisibleNow())
-      return;
-  }
-  if (!m_lines.empty())
-    UpdatePageControl();
-  CGUIMessage message(GUI_MSG_ITEM_SELECT, GetID(), m_pageControl, static_cast<int>(m_offset));
-  SendWindowMessage(message);
-  m_pageControlStale = false;
 }
 
 void CGUITextBox::UpdateVisibility(const CGUIListItem *item)
